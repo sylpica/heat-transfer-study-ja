@@ -1150,7 +1150,11 @@ function renderGlossary() {
   const query = ui.glossaryQuery || '';
   const language = state.settings.contentLanguage === 'en' ? 'en' : 'ja';
   const filtered = glossary.filter(item => !query || normalizedText([item.ja,item.en,item.meaning,item.detail,item.brief,item.beginner,item.example,item.unit,item.formula,...(item.aliases||[])].filter(Boolean).join(' ')).includes(normalizedText(query)));
-  const termCards = filtered.map(term => {
+  const levelOf = id => state.termLevels?.[id]?.level || null;
+  const levelFilter = ['bookmarks','known','fuzzy','unknown','unevaluated'].includes(ui.glossaryFilter) ? ui.glossaryFilter : 'all';
+  const levelCounts = { all: filtered.length, bookmarks: filtered.filter(t => state.termBookmarks.includes(t.id)).length, known: filtered.filter(t => levelOf(t.id) === 'known').length, fuzzy: filtered.filter(t => levelOf(t.id) === 'fuzzy').length, unknown: filtered.filter(t => levelOf(t.id) === 'unknown').length, unevaluated: filtered.filter(t => !levelOf(t.id)).length };
+  const visibleTerms = levelFilter === 'all' ? filtered : filtered.filter(t => levelFilter === 'bookmarks' ? state.termBookmarks.includes(t.id) : levelFilter === 'unevaluated' ? !levelOf(t.id) : levelOf(t.id) === levelFilter);
+  const termCards = visibleTerms.map(term => {
     const primary = language === 'en' ? (term.en || term.ja) : term.ja;
     const secondary = language === 'en' ? term.ja : term.en;
     const meaning = language === 'en' ? (term.meaningEn || term.meaning) : term.meaning;
@@ -1176,13 +1180,14 @@ function renderGlossary() {
     // term itself), via the shared compiled matcher so all 504 entries stay
     // affordable. Unit and formula lines stay plain, as in the term sheet.
     const linkedBody = (value, limit) => renderTermLinksFast(value, glossaryMatcher(), { limit, excludeId: term.id });
-    return `<article class="term-card term-row surface-card" id="term-${escapeHTML(term.id)}" lang="ja"><div class="term-heading"><h2 lang="${primaryLanguage}">${escapeHTML(primary)}</h2>${secondary?`<span lang="${primaryLanguage==='en'?'ja':'en'}">${escapeHTML(secondary)}</span>`:''}<button type="button" class="icon-button term-bookmark ${bookmarked ? 'is-bookmarked' : ''}" data-term-bookmark="${escapeHTML(term.id)}" aria-label="${bookmarked ? '用語のブックマークを外す' : '用語をブックマーク'}" aria-pressed="${bookmarked}">${bookmarked ? '★' : '☆'}</button><button type="button" class="button secondary term-toggle" data-action="toggle-term" data-term-toggle="${escapeHTML(term.id)}" aria-expanded="${expanded}" aria-controls="term-body-${escapeHTML(term.id)}">${expanded ? '閉じる' : '詳しく見る'}</button></div><p class="term-brief" lang="${summaryLanguage}">${linkedBody(summary, 3)}</p><div class="term-body" id="term-body-${escapeHTML(term.id)}" ${expanded ? '' : 'hidden'}><p lang="${meaningLanguage}">${linkedBody(meaning, 4)}</p>${term.beginner&&term.beginner!==term.meaning&&term.beginner!==term.detail?`<p class="term-beginner">${linkedBody(term.beginner, 4)}</p>`:''}${term.detail&&term.detail!==term.meaning?`<details class="term-full"><summary>詳しい意味と使い方</summary><p>${linkedBody(term.detail, 4)}</p></details>`:''}${term.unit?`<p class="term-unit"><strong>単位：</strong>${escapeHTML(term.unit)}</p>`:''}${term.formula?`<p class="term-formula"><strong>式：</strong>${escapeHTML(term.formula)}</p>`:''}${term.aliases?.length?`<small>別名・表記：${escapeHTML(term.aliases.join('・'))}</small>`:''}${renderTermExample(term, [], glossaryMatcher())}<div class="term-source">${sourceLabel(term.source)}</div>${reviewTag}${sourceLink}${renderTermLearningLinks(term)}${questionLinks}</div></article>`;
+    return `<article class="term-card term-row surface-card" id="term-${escapeHTML(term.id)}" lang="ja"><div class="term-heading"><h2 lang="${primaryLanguage}">${escapeHTML(primary)}</h2>${secondary?`<span lang="${primaryLanguage==='en'?'ja':'en'}">${escapeHTML(secondary)}</span>`:''}${levelOf(term.id)?statusPill(({known:'知ってる',fuzzy:'あいまい',unknown:'知らない'})[levelOf(term.id)],'blue'):''}<button type="button" class="icon-button term-bookmark ${bookmarked ? 'is-bookmarked' : ''}" data-term-bookmark="${escapeHTML(term.id)}" aria-label="${bookmarked ? '用語のブックマークを外す' : '用語をブックマーク'}" aria-pressed="${bookmarked}">${bookmarked ? '★' : '☆'}</button><button type="button" class="button secondary term-toggle" data-action="toggle-term" data-term-toggle="${escapeHTML(term.id)}" aria-expanded="${expanded}" aria-controls="term-body-${escapeHTML(term.id)}">${expanded ? '閉じる' : '詳しく見る'}</button></div><p class="term-brief" lang="${summaryLanguage}">${linkedBody(summary, 3)}</p><div class="term-body" id="term-body-${escapeHTML(term.id)}" ${expanded ? '' : 'hidden'}><p lang="${meaningLanguage}">${linkedBody(meaning, 4)}</p>${term.beginner&&term.beginner!==term.meaning&&term.beginner!==term.detail?`<p class="term-beginner">${linkedBody(term.beginner, 4)}</p>`:''}${term.detail&&term.detail!==term.meaning?`<details class="term-full"><summary>詳しい意味と使い方</summary><p>${linkedBody(term.detail, 4)}</p></details>`:''}${term.unit?`<p class="term-unit"><strong>単位：</strong>${escapeHTML(term.unit)}</p>`:''}${term.formula?`<p class="term-formula"><strong>式：</strong>${escapeHTML(term.formula)}</p>`:''}${term.aliases?.length?`<small>別名・表記：${escapeHTML(term.aliases.join('・'))}</small>`:''}${renderTermExample(term, [], glossaryMatcher())}<div class="term-source">${sourceLabel(term.source)}</div>${reviewTag}${sourceLink}${renderTermLearningLinks(term)}${questionLinks}</div></article>`;
   }).join('') || '<div class="empty-state"><p>一致する用語がありません。</p></div>';
   const mode = state.flashcards.mode === 'cards' ? 'cards' : 'list';
   return `${pageHeading('用語集', '用語集', '')}
     <div class="reader-toolbar glossary-language-toolbar"><div class="language-toggle" role="group" aria-label="用語の表示言語"><button type="button" class="${language === 'ja' ? 'selected' : ''}" data-language="ja" aria-pressed="${language === 'ja'}">日本語</button><button type="button" class="${language === 'en' ? 'selected' : ''}" data-language="en" aria-pressed="${language === 'en'}">英語</button></div><span class="language-note">${language === 'ja' ? '日本語の用語名' : '英語名を優先・説明は収録言語で表示'}</span></div>
     <div class="glossary-mode-row"><div class="language-toggle" role="group" aria-label="用語集の表示方法"><button type="button" class="${mode === 'list' ? 'selected' : ''}" data-action="glossary-mode" data-mode="list" aria-pressed="${mode === 'list'}">通常表示</button><button type="button" class="${mode === 'cards' ? 'selected' : ''}" data-action="glossary-mode" data-mode="cards" aria-pressed="${mode === 'cards'}">単語帳</button></div></div>
     ${mode === 'cards' ? renderFlashcards(language) : `<div class="glossary-search surface-card"><label for="glossary-query">用語を探す</label><input id="glossary-query" type="search" value="${escapeHTML(query)}" placeholder="用語や英語名を入力"/></div>
+    <div class="glossary-filter-row"><div class="language-toggle" role="group" aria-label="用語の絞り込み">${[['all','すべて'],['bookmarks','ブックマーク'],['known','知ってる'],['fuzzy','あいまい'],['unknown','知らない'],['unevaluated','未評価']].map(([value,label]) => `<button type="button" class="${levelFilter === value ? 'selected' : ''}" data-action="glossary-filter" data-filter="${value}" aria-pressed="${levelFilter === value}">${label} ${levelCounts[value]}</button>`).join('')}</div></div>
     <div class="glossary-grid">${termCards}</div>`}
     <div class="notice-card"><span class="notice-icon">i</span><p>用語集は全${allSections().length}節の収録教材（独自日本語ノート・発展教材）をもとに作成しています。原書の翻訳本文は未収録です。</p></div>`;
 }
@@ -1224,6 +1229,8 @@ function renderFlashcards(language) {
   const summaryLanguage = language === 'en' && term.meaningEn ? 'en' : 'ja';
   const linkedBody = (value, limit) => renderTermLinksFast(value, glossaryMatcher(), { limit, excludeId: term.id });
   const bookmarked = state.termBookmarks.includes(term.id);
+  const levelRecord = state.termLevels?.[term.id];
+  const levelLabel = { known: '知ってる', fuzzy: 'あいまい', unknown: '知らない' };
   const termChapterList = [...termChapters(term)].sort((a, b) => a - b);
   const meta = `${termChapterList.length ? `第${termChapterList[0]}章 · ` : ''}${escapeHTML(term.category || '')}`;
   const face = prefs.flipped
@@ -1233,10 +1240,11 @@ function renderFlashcards(language) {
   <div class="flash-stage">
     <div class="flash-progress"><span class="flash-count" aria-live="polite">${index + 1} / ${total}</span><div class="flash-bar" role="progressbar" aria-label="単語帳の進捗" aria-valuemin="1" aria-valuemax="${total}" aria-valuenow="${index + 1}"><i style="width:${((index + 1) / total * 100).toFixed(1)}%"></i></div></div>
     <article class="flash-card surface-card">
-      <div class="flash-card-head"><span class="flash-meta">${meta}</span><span class="flash-side">${prefs.flipped ? '裏' : '表'}</span><button type="button" class="icon-button term-bookmark ${bookmarked ? 'is-bookmarked' : ''}" data-term-bookmark="${escapeHTML(term.id)}" aria-label="${bookmarked ? '用語のブックマークを外す' : '用語をブックマーク'}" aria-pressed="${bookmarked}">${bookmarked ? '★' : '☆'}</button></div>
+      <div class="flash-card-head"><span class="flash-meta">${meta}</span><span class="flash-side">${prefs.flipped ? '裏' : '表'}</span>${levelRecord ? statusPill(levelLabel[levelRecord.level] || '', 'blue') : ''}<button type="button" class="icon-button term-bookmark ${bookmarked ? 'is-bookmarked' : ''}" data-term-bookmark="${escapeHTML(term.id)}" aria-label="${bookmarked ? '用語のブックマークを外す' : '用語をブックマーク'}" aria-pressed="${bookmarked}">${bookmarked ? '★' : '☆'}</button></div>
       ${face}
     </article>
     <div class="flash-nav"><button type="button" class="button secondary" data-action="flash-prev" ${index === 0 ? 'disabled' : ''}>← 前へ</button><button type="button" class="button primary" data-action="flash-flip">裏返す</button><button type="button" class="button secondary" data-action="flash-next" ${index >= total - 1 ? 'disabled' : ''}>次へ →</button></div>
+    <div class="flash-eval"><span class="flash-eval-label">自己評価</span><div class="flash-eval-buttons">${[['unknown','知らない'],['fuzzy','あいまい'],['known','知ってる']].map(([value,label]) => `<button type="button" class="button secondary ${levelRecord?.level === value ? 'selected' : ''}" data-flash-eval="${value}" aria-pressed="${levelRecord?.level === value}">${label}</button>`).join('')}</div></div>
   </div>`;
 }
 
@@ -1779,7 +1787,7 @@ function renderQuiz() {
   const hints = question.solutionSteps || question.hints || [];
   const progress = Math.round((session.index + (answer ? 1 : 0)) / session.ids.length * 100);
   const figure = question.figure ? renderQuestionFigure(question.figure) : '';
-  return `${pageHeading('問題演習', `${session.index + 1} / ${session.ids.length} 問`, '', '<button type="button" class="text-button" data-action="exit-quiz">演習を中断</button>')}
+  return `${pageHeading('問題演習', `${session.index + 1} / ${session.ids.length} 問`, '', '<button type="button" class="text-button" data-action="finish-quiz">終了して結果を見る</button><button type="button" class="text-button" data-action="exit-quiz">演習を中断</button>')}
     <div class="quiz-progress"><div class="progress-line"><span style="width:${progress}%"></span></div><div class="quiz-progress-label"><span>${escapeHTML(question.field)} · ${escapeHTML(question.difficulty)}</span><span>${session.mode === 'quick' ? `${session.quickMinutes}分セット` : modeLabel(session.mode)}</span></div></div>
     <article class="question-card surface-card"><div class="question-meta"><div>${statusPill(`問題 ${session.index + 1}`, 'blue')} ${statusPill(reviewStatusLabel(question.reviewStatus), 'amber')}</div><div class="question-actions"><button type="button" class="icon-button ${state.questionBookmarks.includes(question.id) ? 'is-bookmarked' : ''}" data-question-bookmark="${escapeHTML(question.id)}" aria-label="問題をブックマーク">${state.questionBookmarks.includes(question.id) ? '★' : '☆'}</button><button type="button" class="text-button" data-action="open-report" data-report-id="${escapeHTML(question.id)}">問題を報告</button></div></div>
       <h2>${linkedQuizText(question.prompt,5)}</h2>
@@ -1804,6 +1812,7 @@ function renderQuizSetup() {
       <label>章（独立補助講座に関連する問題）<select name="chapter"><option value="all">すべての章と共通補足問題</option>${book.chapters.map(ch=>`<option value="${ch.id}">第${ch.id.slice(2)}章 ${escapeHTML(ch.title)}（${questionsForChapter(questionBank,ch.id,GUIDE_SECTIONS).length}問）</option>`).join('')}</select></label>
        <div class="form-two"><label>分野<select name="field"><option value="all">すべて</option>${[...questionsByField().keys()].map(field => `<option>${escapeHTML(field)}</option>`).join('')}</select></label><label>難易度<select name="difficulty"><option value="all">すべて</option>${[...new Set(questionBank.map(q => q.difficulty))].map(value => `<option>${escapeHTML(value)}</option>`).join('')}</select></label></div>
       <label>問題数<select name="count"><option value="3">3問</option><option value="5" selected>5問</option><option value="${questionBank.length}">すべて（${questionBank.length}問）</option></select></label>
+      <label class="flash-check quiz-shuffle-check"><input type="checkbox" name="shuffle" checked/>問題の順番をシャッフルする</label>
       <button class="button primary" type="submit">この条件で始める →</button>
       <p class="small-note">候補が少ないときは、条件を広げて問題を選びます。回答数の少なさだけで苦手と判定しません。</p>
     </form></section>
@@ -1851,11 +1860,21 @@ function renderQuizResult() {
   const wrong = result.answers.filter(answer => !answer.correct);
   const fields = new Map();
   for (const answer of result.answers) { const q = getQuestion(answer.questionId); if (!q) continue; const current = fields.get(q.field) || { total: 0, correct: 0 }; current.total++; current.correct += answer.correct ? 1 : 0; fields.set(q.field, current); }
+  const answerById = new Map(result.answers.map(answer => [answer.questionId, answer]));
+  const resultIds = Array.isArray(result.ids) && result.ids.length ? result.ids : result.answers.map(answer => answer.questionId);
+  const resultRows = resultIds.map(id => { const q = getQuestion(id); if (!q) return null; const a = answerById.get(id); return { q, status: !a ? 'unanswered' : a.correct ? 'correct' : 'wrong' }; }).filter(Boolean);
+  const resultCounts = { all: resultRows.length, correct: resultRows.filter(r => r.status === 'correct').length, wrong: resultRows.filter(r => r.status === 'wrong').length, unanswered: resultRows.filter(r => r.status === 'unanswered').length, bookmarked: resultRows.filter(r => state.questionBookmarks.includes(r.q.id)).length };
+  const resultFilter = ['all','correct','wrong','unanswered','bookmarked'].includes(ui.resultFilter) ? ui.resultFilter : 'all';
+  const visibleResultRows = resultRows.filter(r => resultFilter === 'all' ? true : resultFilter === 'bookmarked' ? state.questionBookmarks.includes(r.q.id) : r.status === resultFilter);
+  const resultStatusLabel = { correct: '正解', wrong: '不正解', unanswered: '未回答' };
+  const resultStatusTone = { correct: 'green', wrong: 'amber', unanswered: 'neutral' };
   return `${pageHeading('学習のふり返り', '学習のふり返り', '') }
     <section class="surface-card session-result"><div class="result-score"><div class="score-circle" style="--score:${percent}%"><strong>${percent}%</strong><span>正答率</span></div><div><p class="eyebrow">今回の演習</p><h2>${result.total}問に回答しました</h2><p>${formatDate(result.date)}　·　学習時間 ${studyDuration(result.activeSeconds??(result.finishedAt-result.startedAt)/1000)}<br>${result.correct}問正解 · ${result.total - result.correct}問不正解 · 自信が低い回答 ${result.answers.filter(item => ['low','unsure'].includes(item.confidence)).length}問</p></div></div>
       <div class="session-field-list"><h3>分野別の結果</h3>${[...fields.entries()].map(([field,value]) => `<div class="field-result-row"><span>${escapeHTML(field)}</span><div class="mini-bar"><i style="width:${Math.round(value.correct/value.total*100)}%"></i></div><strong>${value.correct}/${value.total}</strong></div>`).join('')}</div>
       <div class="next-review-callout"><span class="action-icon amber">↻</span><div><strong>次の復習予定</strong><p>正誤と自信度に応じて、問題ごとに復習日を提案しています。予定は復習画面で変更できます。</p></div><a class="button secondary" href="#review">復習を確認</a></div>
-      ${wrong.length ? `<div class="wrong-retry-list"><h3>間違えた問題</h3>${wrong.map(item => { const q=getQuestion(item.questionId); return `<button type="button" data-start-question="${escapeHTML(q.id)}"><span>${escapeHTML(q.prompt)}</span><b>再挑戦 →</b></button>`; }).join('')}<button type="button" class="button primary" data-start-ids='${escapeHTML(JSON.stringify(wrong.map(item=>item.questionId)))}'>間違い問題にまとめて再挑戦</button></div>` : '<div class="success-callout"><strong>今回の問題はすべて正解です。</strong><span>自信が低い問題は復習候補に入る場合があります。</span></div>'}
+      ${wrong.length ? `<div class="wrong-retry-list"><h3>間違えた問題</h3>${wrong.map(item => { const q=getQuestion(item.questionId); return `<button type="button" data-start-question="${escapeHTML(q.id)}"><span>${escapeHTML(q.prompt)}</span><b>再挑戦 →</b></button>`; }).join('')}<button type="button" class="button primary" data-start-ids='${escapeHTML(JSON.stringify(wrong.map(item=>item.questionId)))}'>間違い問題にまとめて再挑戦</button></div>` : resultCounts.unanswered ? '' : '<div class="success-callout"><strong>今回の問題はすべて正解です。</strong><span>自信が低い問題は復習候補に入る場合があります。</span></div>'}
+      <div class="result-question-list"><h3>今回の問題一覧</h3><div class="language-toggle result-filter-toggle" role="group" aria-label="結果の絞り込み">${[['all','すべて'],['correct','正解'],['wrong','不正解'],['unanswered','未回答'],['bookmarked','ブックマーク']].map(([value,label]) => `<button type="button" class="${resultFilter === value ? 'selected' : ''}" data-action="result-filter" data-filter="${value}" aria-pressed="${resultFilter === value}">${label} ${resultCounts[value]}</button>`).join('')}</div>
+      ${visibleResultRows.length ? visibleResultRows.map(r => `<div class="result-question-row"><span class="result-question-main">${statusPill(resultStatusLabel[r.status], resultStatusTone[r.status])}${state.questionBookmarks.includes(r.q.id) ? '<span class="result-bookmark-mark" role="img" aria-label="ブックマーク済み">★</span>' : ''}<span>${escapeHTML(r.q.prompt)}</span></span>${r.status !== 'correct' ? `<button type="button" class="text-button" data-start-question="${escapeHTML(r.q.id)}">解き直す →</button>` : ''}</div>`).join('') : '<p class="small-note">この絞り込みに合う問題はありません。</p>'}</div>
       <div class="button-row result-actions"><button class="button primary" type="button" data-action="again-quiz">別の問題を解く</button><a class="button secondary" href="#home">学習ホームへ</a></div></section>`;
 }
 
@@ -1889,7 +1908,7 @@ function startQuiz(options = {}) {
   } else if(options.preserveOrder && Array.isArray(options.questionIds)) {
     const priority=new Map(options.questionIds.map((id,index)=>[id,index]));
     candidates.sort((a,b)=>(priority.get(a.id)??Infinity)-(priority.get(b.id)??Infinity));
-  } else candidates = shuffle(candidates);
+  } else if (options.shuffle !== false) candidates = shuffle(candidates);
   const count = Math.max(1, Math.min(Number(options.count || candidates.length || 1), candidates.length));
   const selected = candidates.slice(0, count).map(q => q.id);
   if (!selected.length) { showStatus('この条件に合う問題はありません。対象や分野を広げてください。'); return; }
@@ -1914,10 +1933,32 @@ function submitQuizAnswer(form) {
   const question = getQuestion(session.ids[session.index]);
   if (!question || !Number.isInteger(session.selected) || session.selected < 0 || session.selected > 3) { showStatus('選択肢を一つ選んでから回答してください。'); return; }
   const answer = { questionId: question.id, selected: session.selected, selectedText: question.choices[session.selected], correctText: question.choices[question.answer], questionRevision: question.revision || 'initial', correct: session.selected === question.answer, confidence: session.confidence || 'medium', at: new Date().toISOString(), mode: session.mode };
-  const interval = nextReviewDays(state.attempts.filter(a=>a.questionId===question.id&&isCurrentQuestionAnswer(question,a)),answer);
+  const priorAttempts = state.attempts.filter(a=>a.questionId===question.id&&isCurrentQuestionAnswer(question,a));
+  const interval = nextReviewDays(priorAttempts,answer);
   session.answers[session.index] = answer;
   state.attempts.push({ ...answer, id: makeId() });
-  state.reviews[question.id] = { ...(state.reviews[question.id] || {}), dueDate: addDaysISO(todayISO(), interval), suggestedDays: interval, lastAnsweredAt: answer.at };
+  // Mistake-memory rule (2026-12-02 cross-app requirements): getting a
+  // question right on a casual redo must not push its review schedule
+  // later. A miss always (re)schedules at the interval nextReviewDays
+  // returns for it (1 day), and a review session answering a question
+  // whose due date has arrived may extend the schedule; any other correct
+  // answer keeps the existing due date and only refreshes lastAnsweredAt.
+  // Questions with no prior schedule keep the historical behaviour.
+  const existingReview = state.reviews[question.id];
+  const orderedPrior = [...priorAttempts].sort((a,b)=>new Date(a.at).getTime()-new Date(b.at).getTime());
+  const priorLatest = orderedPrior.at(-1);
+  const fallbackDue = priorLatest ? addDaysISO(localDay(new Date(priorLatest.at)), nextReviewDays(orderedPrior.slice(0,-1), priorLatest)) : null;
+  const effectiveDue = existingReview?.dueDate || fallbackDue;
+  const newDue = addDaysISO(todayISO(), interval);
+  const reviewSession = ['due','weak','review'].includes(session.mode);
+  const extendBlocked = answer.correct && effectiveDue && newDue > effectiveDue && !(reviewSession && effectiveDue <= todayISO());
+  if (!extendBlocked) {
+    state.reviews[question.id] = { ...(existingReview || {}), dueDate: newDue, suggestedDays: interval, lastAnsweredAt: answer.at };
+  } else if (existingReview) {
+    state.reviews[question.id] = { ...existingReview, lastAnsweredAt: answer.at };
+  } else {
+    state.reviews[question.id] = { dueDate: effectiveDue, suggestedDays: null, lastAnsweredAt: answer.at };
+  }
   persistQuiz();saveState(); ui.reportMessage = ''; render(); document.querySelector('#answer-feedback')?.focus({ preventScroll: true });
 }
 function moveToNextQuestion() {
@@ -1928,12 +1969,19 @@ function moveToNextQuestion() {
     persistQuiz();saveState();render(); window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
+  finishQuizSession();
+}
+function finishQuizSession() {
+  if (!ui.quiz) return;
   flushLearningTime();const session = ui.quiz;
   const answers = session.answers.filter(Boolean);
   const result = { date: todayISO(), startedAt: session.startedAt, finishedAt: Date.now(), total: answers.length, correct: answers.filter(item => item.correct).length, answers };
   result.activeSeconds=state.activities.filter(a=>a.sessionId===session.id).reduce((n,a)=>n+a.seconds,0);
   if(!state.sessions.some(s=>s.id===session.id))state.sessions.push({ ...result, id: session.id||makeId() });state.quizDraft=null;saveState();
-  ui.quiz = null; ui.quizResult = result; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  // The full id list rides along only in memory (ui.quizResult) so the
+  // result screen can list unanswered questions too; stored session
+  // records keep their historical shape.
+  ui.quiz = null; ui.quizResult = { ...result, ids: session.ids }; ui.resultFilter = 'all'; render(); window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function makeId() { return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2,9)}`; }
 function addDaysISO(day, count) { const date = new Date(`${day}T12:00:00`); date.setDate(date.getDate() + count); return todayISO(date); }
@@ -2002,6 +2050,7 @@ function onClick(event) {
   const startIds = event.target.closest('[data-start-ids]'); if (startIds) { event.preventDefault(); try { startQuiz({ mode: 'wrong', questionIds: JSON.parse(startIds.dataset.startIds), count: 8 }); } catch { showStatus('問題セットを読み込めませんでした。'); } return; }
   const target = event.target.closest('[data-search-target]'); if (target) { event.preventDefault(); try { const item=JSON.parse(target.dataset.searchTarget); if (item.section) ui.readerSection=item.section; if (item.language && ['ja','en'].includes(item.language)) { state.settings.contentLanguage=item.language; saveState(); } if (item.question) { startQuiz({ mode:'single', questionId:item.question, count:1 }); return; } if(item.guideId&&GUIDE_SECTIONS.some(g=>g.id===item.guideId)){location.hash='#guide/'+item.guideId;return;} if (item.term) { ui.glossaryQuery=''; ui.expandedTerms.add(item.term); setRoute('glossary'); setTimeout(()=>document.getElementById(`term-${item.term}`)?.scrollIntoView({behavior:'smooth',block:'center'}),80); return; } if (item.chapterExtras) { ui.extrasFocus={chapter:item.chapterExtras,entryId:item.entryId}; openChapterExtras(item.chapterExtras); return; } if(item.route==='reader'&&item.section){openReader(item.section,{...item,query:ui.search.query});return;} if (item.route) setRoute(item.route); } catch { showStatus('検索先を開けませんでした。'); } return; }
   const termBookmarkToggle = event.target.closest('[data-term-bookmark]'); if (termBookmarkToggle) { const id=termBookmarkToggle.dataset.termBookmark; state.termBookmarks = state.termBookmarks.includes(id) ? state.termBookmarks.filter(item=>item!==id) : [...state.termBookmarks,id]; const saved=saveState(); render(); if(state.flashcards.mode==='cards')root.querySelector('.flash-card [data-term-bookmark]')?.focus(); showStatus(saved?(state.termBookmarks.includes(id) ? '用語をブックマークしました。' : '用語ブックマークを外しました。'):'用語ブックマークを端末に保存できませんでした。JSONを書き出してください。'); return; }
+  const flashEval = event.target.closest('[data-flash-eval]'); if (flashEval) { const level=flashEval.dataset.flashEval; const deck=currentFlashcardDeck(); const idx=clampFlashcardIndex(state.flashcards.index, deck.length); const term=deck[idx]; if(term&&['known','fuzzy','unknown'].includes(level)){ state.termLevels[term.id]={level,updatedAt:new Date().toISOString()}; const saved=saveState(); if(idx<deck.length-1){ moveFlashcard(1); showStatus(saved?'自己評価を記録し、次の単語へ進みました。':'自己評価を端末に保存できませんでした。JSONを書き出してください。'); } else { render(); root.querySelector('.flash-eval [data-flash-eval]')?.focus(); showStatus(saved?'自己評価を記録しました（最後の単語です）。':'自己評価を端末に保存できませんでした。JSONを書き出してください。'); } } return; }
   const bookmarkToggle = event.target.closest('[data-question-bookmark]'); if (bookmarkToggle) { const id=bookmarkToggle.dataset.questionBookmark; state.questionBookmarks = state.questionBookmarks.includes(id) ? state.questionBookmarks.filter(item=>item!==id) : [...state.questionBookmarks,id]; const saved=saveState(); render(); showStatus(saved?(state.questionBookmarks.includes(id) ? '問題をブックマークしました。' : '問題ブックマークを外しました。'):'問題ブックマークを端末に保存できませんでした。JSONを書き出してください。'); return; }
   const deleteBookmark = event.target.closest('[data-delete-bookmark]'); if (deleteBookmark) { state.bookmarks=state.bookmarks.filter(item=>item.id!==deleteBookmark.dataset.deleteBookmark); saveState(); render(); return; }
   const editNote=event.target.closest('[data-edit-note]');if(editNote){ui.noteEditId=editNote.dataset.editNote;render();document.querySelector('#reader-note-form textarea')?.focus();return;}
@@ -2047,6 +2096,9 @@ function onClick(event) {
   else if (action === 'cancel-quiz-start') cancelQuizStart();
   else if (action === 'force-save') forceSave();
   else if (action === 'exit-quiz') { flushLearningTime();persistQuiz();const saved=saveState();ui.quiz=null;ui.quizResult=null;setRoute('quiz');showStatus(saved?'中断した演習を保存しました。再読み込み後も再開できます。':'中断した演習を端末に保存できませんでした。JSONを書き出してください。'); }
+  else if (action === 'finish-quiz') { if (ui.quiz && ui.quiz.answers.some(Boolean)) finishQuizSession(); else showStatus('まだ回答がありません。途中でやめる場合は「演習を中断」を使ってください。'); }
+  else if (action === 'result-filter') { ui.resultFilter = actionButton.dataset.filter || 'all'; render(); root.querySelector(`[data-action="result-filter"][data-filter="${ui.resultFilter}"]`)?.focus(); }
+  else if (action === 'glossary-filter') { ui.glossaryFilter = actionButton.dataset.filter || 'all'; render(); root.querySelector(`[data-action="glossary-filter"][data-filter="${ui.glossaryFilter}"]`)?.focus(); }
   else if(action==='resume-quiz')resumeQuiz();
   else if(action==='discard-quiz'){state.quizDraft=null;const saved=saveState();render();showStatus(saved?'中断セットを破棄しました。回答履歴は保持しています。':'中断セットの破棄を端末に保存できませんでした。JSONを書き出してください。');}
   else if (action === 'start-review') startQuiz({ mode:'review', count:8 });
@@ -2083,7 +2135,7 @@ function onSubmit(event) {
   else if (form.id === 'guide-search-form') { event.preventDefault(); ui.guideQuery=String(new FormData(form).get('query')||'').trim();ui.guideTarget='';render();document.getElementById('guide-query')?.focus(); }
   else if (form.id === 'profile-create-form') { event.preventDefault(); createProfile(form); }
   else if (form.id === 'search-form') { event.preventDefault(); searchNow(form); }
-  else if (form.id === 'quiz-start-form') { event.preventDefault(); const data=new FormData(form); startQuiz({mode:String(data.get('mode')),chapter:String(data.get('chapter')||'all'),field:String(data.get('field')),difficulty:String(data.get('difficulty')),count:Number(data.get('count'))}); }
+  else if (form.id === 'quiz-start-form') { event.preventDefault(); const data=new FormData(form); startQuiz({mode:String(data.get('mode')),chapter:String(data.get('chapter')||'all'),field:String(data.get('field')),difficulty:String(data.get('difficulty')),count:Number(data.get('count')),shuffle:data.get('shuffle')!=null}); }
   else if (form.id === 'quiz-answer-form') { event.preventDefault(); submitQuizAnswer(form); }
   else if (form.id === 'mistake-note-form') { event.preventDefault(); saveMistakeNote(form); }
   else if (form.id === 'report-form') { event.preventDefault(); saveQuestionReport(form); }

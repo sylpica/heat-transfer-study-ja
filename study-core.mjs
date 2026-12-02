@@ -43,7 +43,7 @@ export function calculateSimulationModel(mode, values) {
 export const DATA_FORMAT = 'heat-study-ja-learning-data';
 export function createEmptyState() {
   return { schemaVersion: 1, settings: { theme: 'system', contentLanguage: 'ja', fontScale: 1, lineHeight: 1.8, width: 'reading' },
-    lastSection: '1.1', readerPositions: {}, readSections: {}, bookmarks: [], questionBookmarks: [], termBookmarks: [], attempts: [],
+    lastSection: '1.1', readerPositions: {}, readSections: {}, bookmarks: [], questionBookmarks: [], termBookmarks: [], termLevels: {}, attempts: [],
     flashcards: { mode: 'list', backFirst: false, sort: 'default', scope: 'all', chapter: 'all', category: 'all', order: null, index: 0, flipped: false },
     mistakeNotes: {}, questionReports: {}, notes: [], reviews: {}, completedReviews: {}, sessions: [],
     plan: { active: false, goal: '', targetDate: '', minutesPerDay: 15 }, simComparisons: {}, activities: [], quizDraft: null };
@@ -124,6 +124,7 @@ export function validateLearningData(data, {stored=false}={}) {
   if (!data.bookmarks.every(b=>record(b)&&text(b.id)&&text(b.sectionId)&&text(b.note)&&time(b.createdAt)&&optional(b,'position',v=>finite(v)&&v>=0)&&optional(b,'blockId',text)&&optional(b,'language',v=>['ja','en'].includes(v)))) return invalid('しおりの形式が正しくありません。');
   if (!data.questionBookmarks.every(text)) return invalid('問題ブックマークの形式が正しくありません。');
   if (!optional(data,'termBookmarks',v=>Array.isArray(v)&&v.length<=20000&&v.every(text))) return invalid('用語ブックマークの形式が正しくありません。');
+  if (!optional(data,'termLevels',v=>record(v)&&Object.keys(v).length<=20000&&Object.values(v).every(r=>record(r)&&['known','fuzzy','unknown'].includes(r.level)&&time(r.updatedAt)))) return invalid('単語帳の自己評価の形式が正しくありません。');
   if (!optional(data,'flashcards',flashcardPrefsOK)) return invalid('単語帳の設定の形式が正しくありません。');
   if (!data.sessions.every(s=>record(s)&&validDay(s.date)&&Number.isInteger(s.total)&&s.total>=0&&Number.isInteger(s.correct)&&s.correct>=0&&s.correct<=s.total&&time(s.startedAt)&&optional(s,'finishedAt',time)&&optional(s,'activeSeconds',v=>finite(v)&&v>=0)&&optional(s,'answers',v=>Array.isArray(v)&&v.every(attemptOK)))) return invalid('学習セッションの形式が正しくありません。');
   const s=data.settings;
@@ -194,6 +195,7 @@ export function normalizeLearningData(data) {
   for (const s of out.sessions) if (s&&Array.isArray(s.answers)) s.answers=dedupeAttempts(s.answers);
   out.questionBookmarks=[...new Set(out.questionBookmarks)];
   out.termBookmarks=[...new Set(Array.isArray(out.termBookmarks)?out.termBookmarks:[])];
+  if(!record(out.termLevels))out.termLevels={};
   // Flashcard preferences merge over the defaults so a record written by an
   // older build (or a partial import) still yields a complete settings set.
   out.flashcards={...createEmptyState().flashcards,...(record(out.flashcards)?out.flashcards:{})};
@@ -221,6 +223,7 @@ export function mergeLearningData(current, incoming) {
   out.sessions.sort((x,y)=>instant(x.finishedAt??x.startedAt)-instant(y.finishedAt??y.startedAt));
   out.questionBookmarks=[...new Set([...a.questionBookmarks,...b.questionBookmarks])];
   out.termBookmarks=[...new Set([...a.termBookmarks,...b.termBookmarks])];
+  out.termLevels=mergeMap(a.termLevels||{},b.termLevels||{});
   out.flashcards={...a.flashcards,...b.flashcards};
   for(const k of ['mistakeNotes','readerPositions','reviews']) out[k]=mergeMap(a[k],b[k]);
   out.readSections={...a.readSections}; for(const [k,v] of Object.entries(b.readSections)) out.readSections[k]=Boolean(a.readSections[k]||v);

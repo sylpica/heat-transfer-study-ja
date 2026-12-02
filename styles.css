@@ -185,6 +185,19 @@ button.text-link { border: 0; background: transparent; font-family: inherit; tex
 .flash-back .flash-flip-hint { margin-top: auto; padding-top: 10px; }
 .flash-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; }
 .flash-nav .button { min-height: 44px; }
+.flash-eval { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.flash-eval-label { color: var(--muted); font-size: 11px; font-weight: 650; }
+.flash-eval-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.flash-eval .button.selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.quiz-shuffle-check { display: flex; align-items: center; gap: 7px; min-height: 34px; color: var(--muted); font-size: 11px; cursor: pointer; }
+.quiz-shuffle-check input { width: 17px; height: 17px; accent-color: var(--accent); }
+.glossary-filter-row { margin-top: 10px; }
+.result-question-list { display: grid; gap: 7px; margin: 17px 0; }
+.result-question-list h3 { margin: 0; font-size: 13px; }
+.result-filter-toggle { margin: 4px 0 6px; max-width: 100%; flex-wrap: wrap; }
+.result-question-row { display: flex; justify-content: space-between; align-items: center; gap: 9px; padding: 10px; background: var(--surface-soft); border-radius: 7px; font-size: 11px; }
+.result-question-main { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.result-bookmark-mark { color: var(--accent); flex-shrink: 0; }
 .term-bookmark { flex: 0 0 auto; }
 
 /* Quiz, review and learning record */
